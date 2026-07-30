@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>MathLens · 数学可视化解析器</title>
+<link rel="stylesheet" href="css/style.css" />
+<script src="https://cdn.jsdelivr.net/npm/mathjs@12.4.1/lib/browser/math.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/nerdamer.core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/Algebra.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/Calculus.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/Solve.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script> window.MathJax = { tex: { inlineMath: [['$', '$']], displayMath: [['$$', '$$']] }, svg: { fontCache: 'global' } }; </script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
+</head>
+<body><!-- 星空粒子背景 -->
+<canvas id="bg-canvas"></canvas>
+<header class="topbar">
+<div class="brand">
+<div class="logo-mark">
+</div>
+<div class="brand-text">
+<div class="brand-title">MathLens
+</div>
+<div class="brand-sub">数学可视化解析器 · v0.1
+</div>
+</div>
+</div>
+<nav class="mode-switch" id="modeSwitch">
+<button data-mode="single" class="active">一元函数</button>
+<button data-mode="multi">二元函数</button>
+<button data-mode="matrix">矩阵 / 线代</button>
+</nav>
+</header>
+<main class="workspace"><!-- 左：输入区 -->
+<section class="panel panel-input">
+<div class="panel-head">
+<span class="panel-idx">01</span>
+<h2>输入</h2>
+</div>
+<div class="input-block" data-panel="single">
+<label class="field-label">函数 f(x) =</label>
+<input class="expr-input" id="input-single" value="x^3 - 3*x + 1" spellcheck="false" />
+<div class="examples">
+<span>示例：</span>
+<button class="chip" data-fill="single" data-value="sin(x)/x">sin(x)/x</button>
+<button class="chip" data-fill="single" data-value="exp(-x^2)">e^(-x²)</button>
+<button class="chip" data-fill="single" data-value="x^3 - 3*x + 1">x³-3x+1</button>
+<button class="chip" data-fill="single" data-value="ln(x^2+1)">ln(x²+1)</button>
+</div>
+</div>
+<div class="input-block hidden" data-panel="multi">
+<label class="field-label">函数 f(x, y) =</label>
+<input class="expr-input" id="input-multi" value="sin(x)*cos(y)" spellcheck="false" />
+<div class="examples">
+<span>示例：</span>
+<button class="chip" data-fill="multi" data-value="sin(x)*cos(y)">sin·cos</button>
+<button class="chip" data-fill="multi" data-value="x^2+y^2">x²+y²</button>
+<button class="chip" data-fill="multi" data-value="x^2-y^2">鞍面</button>
+<button class="chip" data-fill="multi" data-value="exp(-(x^2+y^2))">高斯</button>
+</div>
+</div>
+<div class="input-block hidden" data-panel="matrix">
+<label class="field-label">矩阵 A （逗号分隔列，分号分隔行）</label>
+<textarea class="expr-input matrix-input" id="input-matrix" spellcheck="false">2, 1, 0
+1, 2, 1
+0, 1, 2</textarea>
+<div class="examples">
+<span>示例：</span>
+<button class="chip" data-fill="matrix" data-value="2,1,0 1,2,1 0,1,2">对称三对角</button>
+<button class="chip" data-fill="matrix" data-value="1,2 3,4">2×2</button>
+<button class="chip" data-fill="matrix" data-value="1,1,0 0,1,1 0,0,1">上三角</button>
+</div>
+</div>
+<div class="range-block" id="rangeBlock">
+<div class="range-row">
+<label>x 范围</label>
+<input type="number" id="xmin" value="-5" step="0.5" />
+<span>~</span>
+<input type="number" id="xmax" value="5" step="0.5" />
+</div>
+<div class="range-row multi-only hidden">
+<label>y 范围</label>
+<input type="number" id="ymin" value="-5" step="0.5" />
+<span>~</span>
+<input type="number" id="ymax" value="5" step="0.5" />
+</div>
+</div>
+<button class="run-btn" id="runBtn">
+<span class="run-btn-glow"></span>
+<span class="run-btn-text">解析并可视化</span>
+<span class="run-btn-arrow">→</span></button>
+</section>
+<section class="panel panel-viz">
+<div class="panel-head">
+<span class="panel-idx">02</span>
+<h2>可视化</h2>
+<div class="viz-status" id="vizStatus">待运行
+</div>
+</div>
+<div id="plot" class="plot-area">
+</div>
+<div class="latex-display" id="latexDisplay">
+</div>
+</section>
+<section class="panel panel-info">
+<div class="panel-head">
+<span class="panel-idx">03</span>
+<h2>知识点 & 求解</h2>
+</div>
+<div class="tab-head">
+<button class="tab-btn active" data-tab="concepts">相关知识点</button>
+<button class="tab-btn" data-tab="solve">求解结果</button>
+<button class="tab-btn" data-tab="steps">步骤</button>
+</div>
+<div class="tab-body">
+<div class="tab-pane active" data-tab="concepts" id="conceptsPane">
+<div class="hint">点击"解析并可视化"开始
+</div>
+</div>
+<div class="tab-pane" data-tab="solve" id="solvePane">
+<div class="hint">等待解析…
+</div>
+</div>
+<div class="tab-pane" data-tab="steps" id="stepsPane">
+<div class="hint">等待解析…
+</div>
+</div>
+</div>
+</section>
+</main>
+<footer class="footer">
+<span>© MathLens · Powered by math.js / nerdamer / Plotly / MathJax</span>
+</footer>
+<script src="js/parser.js"></script>
+<script src="js/solver.js"></script>
+<script src="js/visualizer.js"></script>
+<script src="js/app.js"></script>
+</body></html>
